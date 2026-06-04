@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkBoard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        form { margin-bottom: 20px; }
+        input, button { margin: 5px; }
+        ul { list-style-type: none; padding: 0; }
+        li { margin-bottom: 10px; }
+    </style>
+    <script>
+        async function fetchLinks() {
+            const response = await fetch('/api/links');
+            const links = await response.json();
+            const listElement = document.getElementById('link-list');
+            listElement.innerHTML = '';
+            links.forEach(link => {
+                const listItem = document.createElement('li');
+                listItem.textContent = `${link.title} (${link.url})`;
+                const deleteButton = document.createElement('button');
+                deleteButton.textContent = 'Delete';
+                deleteButton.onclick = async () => {
+                    await fetch(`/api/links/${link.id}`, { method: 'DELETE' });
+                    fetchLinks();
+                };
+                listItem.appendChild(deleteButton);
+                listElement.appendChild(listItem);
+            });
+        }
+
+        async function addLink(event) {
+            event.preventDefault();
+            const title = document.getElementById('title').value;
+            const url = document.getElementById('url').value;
+            await fetch('/api/links', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, url })
+            });
+            document.getElementById('title').value = '';
+            document.getElementById('url').value = '';
+            fetchLinks();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchLinks();
+            document.getElementById('add-form').onsubmit = addLink;
+        });
+    </script>
+</head>
+<body>
+    <h1>LinkBoard</h1>
+    <form id="add-form">
+        <input id="title" type="text" placeholder="Title" required>
+        <input id="url" type="url" placeholder="URL" required>
+        <button type="submit">Add Link</button>
+    </form>
+    <ul id="link-list"></ul>
+</body>
+</html>
