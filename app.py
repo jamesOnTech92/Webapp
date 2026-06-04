@@ -27,5 +27,9 @@ def api_delete_link(link_id):
     delete_link(link_id)
     return jsonify({'message': 'Link deleted successfully'}), 200
 
+@app.route('/api/health', methods=['GET'])
+def api_health():
+    return jsonify({'status': 'ok'})
+
 if __name__ == '__main__':
     app.run(debug=True)
