@@ -1,42 +1,53 @@
-from flask import Flask, request, jsonify, send_from_directory
-import sqlite3
+from flask import Flask, jsonify, request
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import Column, Integer, String
 
-app = Flask(__name__, static_url_path='', static_folder='static')
+app = Flask(__name__)
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///links.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-@app.route('/')
-def serve_index():
-    return send_from_directory(app.static_folder, 'index.html')
+db = SQLAlchemy(app)
 
-@app.route('/links', methods=['GET', 'POST', 'DELETE'])
-def manage_links():
-    conn = sqlite3.connect('links.db')
-    cursor = conn.cursor()
+class Link(db.Model):
+    id = Column(Integer, primary_key=True)
+    title = Column(String(200), nullable=False)
+    url = Column(String(400), nullable=False)
 
-    if request.method == 'GET':
-        cursor.execute('SELECT * FROM links')
-        links = [{'id': row[0], 'title': row[1], 'url': row[2]} for row in cursor.fetchall()]
-        conn.close()
-        return jsonify(links)
+def init_db():
+    with app.app_context():
+        db.create_all()
 
-    elif request.method == 'POST':
-        data = request.json
-        title = data.get('title')
-        url = data.get('url')
-        if not title or not url:
-            return jsonify({'error': 'Title and URL are required'}), 400
-        cursor.execute('INSERT INTO links (title, url) VALUES (?, ?)', (title, url))
-        conn.commit()
-        conn.close()
-        return jsonify({'message': 'Link added successfully'}), 201
+@app.route('/api/links', methods=['GET'])
+def get_links():
+    links = Link.query.all()
+    result = [{"id": link.id, "title": link.title, "url": link.url} for link in links]
+    return jsonify(result)
 
-    elif request.method == 'DELETE':
-        link_id = request.args.get('id')
-        if not link_id:
-            return jsonify({'error': 'ID is required'}), 400
-        cursor.execute('DELETE FROM links WHERE id = ?', (link_id,))
-        conn.commit()
-        conn.close()
-        return jsonify({'message': 'Link deleted successfully'}), 200
+@app.route('/api/links', methods=['POST'])
+def add_link():
+    data = request.json
+    title = data.get('title')
+    url = data.get('url')
+
+    if not title or not url:
+        return jsonify({"error": "Title and URL are required."}), 400
+
+    new_link = Link(title=title, url=url)
+    db.session.add(new_link)
+    db.session.commit()
+    return jsonify({"id": new_link.id, "title": new_link.title, "url": new_link.url}), 201
+
+@app.route('/api/links/<int:id>', methods=['DELETE'])
+def delete_link(id):
+    link = Link.query.get(id)
+
+    if not link:
+        return jsonify({"error": "Link not found."}), 404
+
+    db.session.delete(link)
+    db.session.commit()
+    return jsonify({"message": "Link deleted."}), 200
 
 if __name__ == '__main__':
+    init_db()
     app.run(debug=True)
