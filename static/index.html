@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkBoard</title>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('add-link-form');
+            const linksList = document.getElementById('links-list');
+
+            const fetchLinks = async () => {
+                try {
+                    const response = await fetch('/links');
+                    const links = await response.json();
+                    linksList.innerHTML = '';
+                    links.forEach(link => {
+                        const listItem = document.createElement('li');
+                        listItem.innerHTML = `<span>${link.title} - <a href="${link.url}" target="_blank">${link.url}</a></span>
+                                              <button onclick="deleteLink(${link.id})">Delete</button>`;
+                        linksList.appendChild(listItem);
+                    });
+                } catch (error) {
+                    console.error('Error fetching links:', error);
+                }
+            };
+
+            const addLink = async (event) => {
+                event.preventDefault();
+                const title = form.title.value;
+                const url = form.url.value;
+                try {
+                    const response = await fetch('/links', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title, url })
+                    });
+                    if (response.ok) {
+                        form.reset();
+                        fetchLinks();
+                    } else {
+                        const error = await response.json();
+                        alert(error.error);
+                    }
+                } catch (error) {
+                    console.error('Error adding link:', error);
+                }
+            };
+
+            const deleteLink = async (id) => {
+                try {
+                    const response = await fetch(`/links?id=${id}`, {
+                        method: 'DELETE'
+                    });
+                    if (response.ok) {
+                        fetchLinks();
+                    } else {
+                        const error = await response.json();
+                        alert(error.error);
+                    }
+                } catch (error) {
+                    console.error('Error deleting link:', error);
+                }
+            };
+
+            form.addEventListener('submit', addLink);
+            fetchLinks();
+        });
+    </script>
+</head>
+<body>
+    <h1>LinkBoard</h1>
+    <form id="add-link-form">
+        <input type="text" name="title" placeholder="Title" required>
+        <input type="url" name="url" placeholder="URL" required>
+        <button type="submit">Add Link</button>
+    </form>
+    <ul id="links-list">
+        <!-- Links will be dynamically populated here -->
+    </ul>
+</body>
+</html>
